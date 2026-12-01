@@ -26,3 +26,6 @@ uploads/
 *.sqlite*
 .env
 .claude/
+.pytest_cache/
+.runtime/
+*.log

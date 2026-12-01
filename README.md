@@ -25,15 +25,42 @@ python -m venv .venv
 pip install -r requirements.txt
 cp .env.example .env
 ollama pull llama3
-ollama create comp4431-tutor -f Modelfile
 python app.py
 ```
 
-On Windows, copy `.env.example` to `.env` using File Explorer or PowerShell. Additional models and document ingestion require local configuration. Docker configuration is also included.
+Open [the tutor](http://127.0.0.1:5000). On Windows, use `.venv\Scripts\Activate.ps1` and `Copy-Item .env.example .env`. Select an installed Ollama model in the sidebar; explicit tags such as `gemma2:2b` are preserved. The optional `Modelfile` contains an original generic tutor prompt; no custom model is required.
+
+The server binds to loopback with debugging disabled. `PORT` and `FLASK_HOST` can be configured explicitly. Conversations are separated by browser session; a server restart creates a new session key. Documents are shared within this single-user local installation. This application has no multi-user authentication and should be used locally.
+
+## Document retrieval
+
+Upload a PDF, or a ZIP containing PDFs, then ask about its contents. Files stay in the ignored `uploads/` directory; SQLite history stays in the ignored `tutor.db`. Delete a document in the sidebar to remove both its file and indexed text. Archives are limited to 100 entries and 10 MB expanded size. Use original material or documents you have permission to process.
+
+The default embedding backend loads `all-MiniLM-L6-v2` on first document use. It requires an initial model download and a working PyTorch/SciPy installation; chat and built-in study tools do not load that model. Alternatively, use an installed Ollama embedding model:
+
+```bash
+ollama pull nomic-embed-text
+```
+
+Set `EMBEDDING_BACKEND=ollama` and `EMBEDDING_MODEL=nomic-embed-text` in `.env`. Delete and re-upload documents when changing embedding models. An unavailable model produces an error rather than a fabricated answer.
+
+## Study tools
+
+- Socratic chat, exam practice, answer feedback, multiple perspectives and optional vision support.
+- Algorithm visualizations and a Python Code Lab that run in the browser.
+- Flashcard generation from uploaded notes, spaced review, concept map and learning progress.
+
+Browser CSS and the Skulpt Python runtime are served locally; upstream licenses are in `static/vendor/`. To rebuild utility CSS after changing Tailwind classes, run `npx tailwindcss@3.4.17 -i static/tailwind.input.css -o static/utilities.css --minify`. No Node runtime is required to run the tutor.
+
+## Docker
+
+`docker compose up --build -d` starts the app and Ollama. Install the configured model explicitly with `docker compose exec ollama ollama pull llama3`; vision needs its own model. Startup does not silently download several models. The published application port is bound to `127.0.0.1`. Docker configuration is provided but was not runtime-tested in this validation environment.
 
 ## Validation
 
-Python source passed syntax parsing when this public edition was prepared. The included tests and model-backed workflows have not been run against this edition; use `pytest` to validate your environment. This is a project portfolio, with no claim of production readiness.
+Run `python -m pytest`. The full suite passes **222 tests** in a fresh Python 3.12 environment. Automated tests mock model inference and embedding dependencies; these counts alone do not establish model quality.
+
+A separate live HTTP check exercised an actual installed `gemma2:2b` model, original synthetic PDF extraction, `nomic-embed-text` ingestion through Ollama, retrieval-backed streaming, browser-session separation, document/index deletion and history clearing. The default sentence-transformers backend could not run on that Windows machine because its application-control policy blocked a SciPy DLL; the explicitly configured Ollama backend was used for the live RAG check. Learning quality, vision, and long-running concurrent usage have not been benchmarked. This remains a local project portfolio rather than a hosted production service.
 
 ## Author
 

@@ -6,7 +6,7 @@ load_dotenv()
 
 # Ollama Config
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "comp4431-tutor")
+LLM_MODEL = os.getenv("LLM_MODEL", "llama3")
 LLM_MODEL_BASE = os.getenv("LLM_MODEL_BASE", "llama3")
 VISION_MODEL = os.getenv("VISION_MODEL", "llava")
 
@@ -29,6 +29,9 @@ def _load_modelfile_knowledge():
     with open(modelfile, "r", encoding="utf-8") as f:
         text = f.read()
     match = _re.search(r'SYSTEM\s+"""(.*?)"""', text, _re.DOTALL)
+    if match:
+        return match.group(1).strip()
+    match = _re.search(r'^SYSTEM\s+"([^"\n]*)"\s*$', text, _re.MULTILINE)
     if match:
         return match.group(1).strip()
     return ""

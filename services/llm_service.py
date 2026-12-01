@@ -14,15 +14,15 @@ def _check_model_exists(model_name):
             available = [m["name"] for m in resp.json().get("models", [])]
             short_names = [m.split(":")[0] for m in available]
             # 1. Try the requested model
-            if model_name in short_names or any(model_name in m for m in short_names):
+            if model_name in available or (":" not in model_name and model_name in short_names):
                 return model_name
             # 2. Try the configured fallback
-            if LLM_MODEL_BASE in short_names or any(LLM_MODEL_BASE in m for m in short_names):
+            if LLM_MODEL_BASE in available or (":" not in LLM_MODEL_BASE and LLM_MODEL_BASE in short_names):
                 print(f"[LLM] Model '{model_name}' not found, falling back to '{LLM_MODEL_BASE}'")
                 return LLM_MODEL_BASE
             # 3. Use first available model
             if available:
-                first = available[0].split(":")[0]
+                first = available[0]
                 print(f"[LLM] Neither '{model_name}' nor '{LLM_MODEL_BASE}' found, using '{first}'")
                 return first
             print(f"[LLM] No models installed in Ollama")

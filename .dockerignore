@@ -5,6 +5,12 @@ __pycache__/
 .git/
 .gitignore
 .env
+.runtime/
+course_data/
+training_data/
+*.db
+*.sqlite*
+*.log
 .claude/
 tutor.db
 comp4431 data/

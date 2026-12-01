@@ -66,7 +66,7 @@ def get_history(session_id, mode, limit=50):
     """Retrieve chat history for a session and mode."""
     with get_db() as conn:
         cursor = conn.execute(
-            "SELECT role, content FROM chats WHERE session_id = ? AND mode = ? ORDER BY id ASC LIMIT ?",
+            "SELECT role, content FROM (SELECT id, role, content FROM chats WHERE session_id = ? AND mode = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
             (session_id, mode, limit)
         )
         rows = cursor.fetchall()

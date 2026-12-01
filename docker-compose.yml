@@ -25,18 +25,19 @@ services:
         # Set to "cpu" for smaller image (~2.6GB), or "cu124" for CUDA GPU support (~8GB)
         TORCH_VARIANT: cpu
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     depends_on:
       ollama:
         condition: service_healthy
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
-      - LLM_MODEL=comp4431-tutor
+      - LLM_MODEL=llama3
       - LLM_MODEL_BASE=llama3
       - VISION_MODEL=llava
       - DB_DIR=/app/data
       - COURSE_DATA_DIR=/app/course_data
       - FLASK_DEBUG=0
+      - FLASK_HOST=0.0.0.0
       # Uncomment to enable public Cloudflare tunnel:
       # - PUBLIC_MODE=1
     volumes:

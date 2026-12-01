@@ -373,24 +373,24 @@ class TestChatInvalidMode:
 class TestChatErrorHandling:
     """Test error handling in chat endpoints."""
 
-    def test_llm_error_returns_500(self, tc):
+    def test_llm_error_returns_503(self, tc):
         with patch("app.chat", side_effect=RuntimeError("Ollama is down")):
             resp = tc.post(
                 "/api/chat",
                 json={"mode": "A", "message": "Hello"},
                 content_type="application/json",
             )
-        assert resp.status_code == 500
+        assert resp.status_code == 503
         assert "error" in resp.get_json()
 
-    def test_generic_error_returns_500(self, tc):
+    def test_generic_error_returns_503(self, tc):
         with patch("app.chat", side_effect=Exception("Unexpected")):
             resp = tc.post(
                 "/api/chat",
                 json={"mode": "A", "message": "Hello"},
                 content_type="application/json",
             )
-        assert resp.status_code == 500
+        assert resp.status_code == 503
 
 
 # ---------------------------------------------------------------------------

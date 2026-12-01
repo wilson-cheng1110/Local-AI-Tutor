@@ -7,19 +7,28 @@ Documents are persisted as JSON with their embedding vectors.
 import json
 import os
 import random
+import requests
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
 from pypdf import PdfReader
 
-from config import UPLOAD_DIR, COURSE_DATA_DIR, MAX_CHUNK_SIZE, CHUNK_OVERLAP
+from config import UPLOAD_DIR, COURSE_DATA_DIR, MAX_CHUNK_SIZE, CHUNK_OVERLAP, OLLAMA_BASE_URL
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 DATA_FILE = os.path.join(UPLOAD_DIR, "_index.json")
 
 # Load embedding model once at startup (~80MB, very fast inference)
-_model = SentenceTransformer("all-MiniLM-L6-v2")
+_model = None
+
+
+def _embedding_model():
+    """Load embeddings only when documents actually need semantic processing."""
+    global _model
+    if _model is None:
+        from sentence_transformers import SentenceTransformer
+        _model = SentenceTransformer("all-MiniLM-L6-v2")
+    return _model
 
 # In-memory document store: list of {text, metadata, embedding}
 _documents: list[dict] = []
@@ -44,13 +53,26 @@ def _save():
 
 def _get_embedding(text):
     """Get embedding vector using sentence-transformers (local, fast)."""
-    return _model.encode(text[:2000], normalize_embeddings=True).tolist()
+    if os.getenv("EMBEDDING_BACKEND", "sentence-transformers") == "ollama":
+        return _get_embeddings_batch([text])[0]
+    return _embedding_model().encode(text[:2000], normalize_embeddings=True).tolist()
 
 
 def _get_embeddings_batch(texts):
     """Batch encode multiple texts at once (much faster than one-by-one)."""
     truncated = [t[:2000] for t in texts]
-    return _model.encode(truncated, normalize_embeddings=True, show_progress_bar=False).tolist()
+    if os.getenv("EMBEDDING_BACKEND", "sentence-transformers") == "ollama":
+        response = requests.post(
+            f"{OLLAMA_BASE_URL}/api/embed",
+            json={"model": os.getenv("EMBEDDING_MODEL", "nomic-embed-text"), "input": truncated},
+            timeout=120,
+        )
+        response.raise_for_status()
+        embeddings = response.json()["embeddings"]
+        if len(embeddings) != len(truncated) or any(not vector for vector in embeddings):
+            raise ValueError("Embedding model returned incomplete vectors")
+        return embeddings
+    return _embedding_model().encode(truncated, normalize_embeddings=True, show_progress_bar=False).tolist()
 
 
 def _cosine_sim(vec_a, vec_b):
@@ -72,6 +94,8 @@ def extract_text_from_pdf(filepath):
 
 
 def chunk_text(text, chunk_size=MAX_CHUNK_SIZE, overlap=CHUNK_OVERLAP):
+    if chunk_size <= 0 or overlap < 0 or overlap >= chunk_size:
+        raise ValueError("Require chunk_size > overlap >= 0")
     chunks = []
     start = 0
     while start < len(text):
@@ -109,6 +133,8 @@ def add_document(filepath, filename):
     # Batch encode all chunks at once (much faster)
     embeddings = _get_embeddings_batch(all_chunks)
 
+    # Re-uploading a filename replaces its old text instead of retaining stale notes.
+    _documents[:] = [d for d in _documents if d.get("metadata", {}).get("filename") != filename]
     for chunk, meta, emb in zip(all_chunks, all_meta, embeddings):
         _documents.append({
             "text": chunk,
@@ -232,6 +258,8 @@ def search(query, n_results=3):
         emb = doc.get("embedding")
         if not emb:
             continue
+        if len(query_embedding) != len(emb):
+            raise RuntimeError("Embedding model changed. Delete and re-upload documents to rebuild the index.")
         score = _cosine_sim(query_embedding, emb)
         scored.append((score, doc))
 
@@ -279,7 +307,7 @@ def remove_document(filename):
     global _documents
     # Remove chunks matching this filename
     before = len(_documents)
-    _documents = [d for d in _documents if d.get("metadata", {}).get("source") != filename]
+    _documents = [d for d in _documents if d.get("metadata", {}).get("filename", d.get("metadata", {}).get("source")) != filename]
     removed = before - len(_documents)
     if removed > 0:
         _save()

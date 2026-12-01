@@ -3,10 +3,12 @@ import os
 import re
 import zipfile
 import tempfile
+import uuid
 from datetime import datetime, timedelta
 
-from flask import Flask, render_template, request, jsonify, Response, stream_with_context
+from flask import Flask, render_template, request, jsonify, Response, stream_with_context, session
 from werkzeug.utils import secure_filename
+from pypdf.errors import PdfReadError
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
@@ -38,8 +40,26 @@ auto_ingest_course_data()
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict")
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB max upload
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+
+def _session_id():
+    """Keep separate browser histories separate, even behind one address."""
+    if "tutor_id" not in session:
+        session["tutor_id"] = uuid.uuid4().hex
+    return session["tutor_id"]
+
+
+@app.before_request
+def validate_api_request():
+    if request.path.startswith("/api/") and request.method in {"POST", "DELETE"}:
+        origin = request.headers.get("Origin")
+        if origin and origin.rstrip("/") != request.host_url.rstrip("/"):
+            return jsonify({"error": "Cross-origin changes are not allowed."}), 403
+        if request.is_json and not isinstance(request.get_json(silent=True), dict):
+            return jsonify({"error": "Expected a JSON object."}), 400
 
 # ── Rate Limiting ─────────────────────────────────────────────────────────────
 limiter = Limiter(
@@ -87,7 +107,7 @@ GUARDRAIL = (
 def _build_system(prompt, model=None):
     """Build final system prompt. For non-custom models, inject course knowledge
     so the hybrid approach (Modelfile knowledge + RAG + mode prompt) works with any model."""
-    is_custom = not model or model.startswith(LLM_MODEL)
+    is_custom = not model or model.split(":")[0] == "comp4431-tutor"
     if is_custom or not COURSE_KNOWLEDGE:
         return GUARDRAIL + prompt
     return GUARDRAIL + COURSE_KNOWLEDGE + "\n\n---\n\n" + prompt
@@ -380,7 +400,14 @@ def upload_slides():
             return jsonify({"error": "Invalid filename."}), 400
         filepath = os.path.join(UPLOAD_DIR, safe_name)
         file.save(filepath)
-        add_document(filepath, safe_name)
+        try:
+            add_document(filepath, safe_name)
+        except (PdfReadError, ValueError):
+            os.remove(filepath)
+            return jsonify({"error": "This PDF could not be read. Export it again and retry."}), 400
+        except Exception:
+            os.remove(filepath)
+            return jsonify({"error": "Document indexing is unavailable. Check your embedding model configuration."}), 503
         return jsonify({
             "success": True,
             "filename": safe_name,
@@ -391,9 +418,13 @@ def upload_slides():
         # Extract PDFs from ZIP
         extracted = []
         with tempfile.TemporaryDirectory() as tmpdir:
-            zip_path = os.path.join(tmpdir, file.filename)
+            zip_path = os.path.join(tmpdir, "upload.zip")
             file.save(zip_path)
+            if not zipfile.is_zipfile(zip_path):
+                return jsonify({"error": "Invalid ZIP archive."}), 400
             with zipfile.ZipFile(zip_path, "r") as zf:
+                if len(zf.infolist()) > 100 or sum(info.file_size for info in zf.infolist()) > app.config["MAX_CONTENT_LENGTH"]:
+                    return jsonify({"error": "Archive expands beyond the 10 MB / 100 file limit."}), 413
                 for name in zf.namelist():
                     if name.endswith("/") or name.startswith("__") or "/." in name:
                         continue
@@ -408,7 +439,14 @@ def upload_slides():
                                 continue
                             with open(dest, "wb") as dst:
                                 dst.write(content)
-                        add_document(dest, basename)
+                        try:
+                            add_document(dest, basename)
+                        except (PdfReadError, ValueError):
+                            os.remove(dest)
+                            continue
+                        except Exception:
+                            os.remove(dest)
+                            return jsonify({"error": "Document indexing is unavailable. Check your embedding model configuration."}), 503
                         extracted.append(basename)
         if not extracted:
             return jsonify({"error": "No valid PDF files found in the ZIP archive"}), 400
@@ -458,7 +496,7 @@ def get_models():
 @app.route("/api/history")
 def get_chat_history():
     mode = request.args.get("mode", "A")
-    session_id = get_remote_address()
+    session_id = _session_id()
     history = get_history(session_id, mode)
     return jsonify({"history": history})
 
@@ -469,7 +507,7 @@ def clear_chat_history():
     """Clear chat history for a specific mode."""
     data = request.json or {}
     mode = data.get("mode", "A")
-    session_id = get_remote_address()
+    session_id = _session_id()
     clear_history(session_id, mode)
     return jsonify({"success": True})
 
@@ -482,7 +520,7 @@ def chat_stream_endpoint():
     mode = data.get("mode", "A")
     message = _sanitize_text(data.get("message", ""))
     model = data.get("model")
-    session_id = get_remote_address()
+    session_id = _session_id()
 
     if message:
         add_message(session_id, mode, "user", message)
@@ -546,7 +584,7 @@ Provide a thorough answer covering theoretical, practical, and simplified perspe
             add_message(session_id, mode, "model", complete)
             yield f"data: {json.dumps({'done': True})}\n\n"
         except Exception as e:
-            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            yield f"data: {json.dumps({'error': 'Model request failed. Check that Ollama and the selected model are available.'})}\n\n"
 
     return Response(
         stream_with_context(generate()),
@@ -563,7 +601,7 @@ def chat_endpoint():
     message = _sanitize_text(data.get("message", ""))
     model = data.get("model")
 
-    session_id = get_remote_address()
+    session_id = _session_id()
 
     if message:
         add_message(session_id, mode, "user", message)
@@ -593,9 +631,9 @@ def chat_endpoint():
     try:
         return handler()
     except RuntimeError as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Model request failed. Check Ollama and your selected model."}), 503
     except Exception as e:
-        return jsonify({"error": f"An error occurred: {e}"}), 500
+        return jsonify({"error": "Model request failed. Check Ollama and your selected model."}), 503
 
 
 # ── Mode Handlers ─────────────────────────────────────────────────────────────
@@ -899,7 +937,7 @@ def save_flashcards_endpoint():
     """Persist newly generated flashcards to SM-2 storage."""
     data = request.json or {}
     cards = data.get("cards", [])
-    session_id = get_remote_address()
+    session_id = _session_id()
 
     saved = 0
     for card in cards:
@@ -915,7 +953,7 @@ def save_flashcards_endpoint():
 @app.route("/api/flashcards/due")
 def get_due_flashcards_endpoint():
     """Get flashcards due for review today."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     cards = get_due_flashcards(session_id)
     return jsonify({"cards": cards, "due_count": len(cards)})
 
@@ -923,7 +961,7 @@ def get_due_flashcards_endpoint():
 @app.route("/api/flashcards/all")
 def get_all_flashcards_endpoint():
     """Get all flashcards for this session."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     cards = get_all_flashcards(session_id)
     due_count = count_due_flashcards(session_id)
     return jsonify({"cards": cards, "due_count": due_count})
@@ -932,7 +970,7 @@ def get_all_flashcards_endpoint():
 @app.route("/api/flashcards/due-count")
 def get_due_count_endpoint():
     """Get count of due flashcards for badge display."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     return jsonify({"due_count": count_due_flashcards(session_id)})
 
 
@@ -943,7 +981,7 @@ def review_flashcard_endpoint():
     data = request.json or {}
     card_id = data.get("card_id")
     quality = data.get("quality", 3)  # 0-5 scale
-    session_id = get_remote_address()
+    session_id = _session_id()
 
     if card_id is None:
         return jsonify({"error": "card_id required"}), 400
@@ -1010,21 +1048,21 @@ def get_concepts():
 @app.route("/api/progress/summary")
 def progress_summary():
     """Get aggregated progress summary for the dashboard."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     return jsonify(get_progress_summary(session_id))
 
 
 @app.route("/api/progress/timeline")
 def progress_timeline():
     """Get daily activity timeline for the past 30 days."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     return jsonify(get_progress_timeline(session_id))
 
 
 @app.route("/api/progress/recent")
 def progress_recent():
     """Get recent progress events."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     return jsonify({"events": get_recent_events(session_id)})
 
 
@@ -1071,7 +1109,7 @@ Rules:
 
     reply = chat(system, prompt, model=model)
 
-    session_id = get_remote_address()
+    session_id = _session_id()
     log_progress(session_id, "code_run", topic=exercise_id,
                  metadata={"has_error": bool(error)})
 
@@ -1087,7 +1125,7 @@ def export_chat():
     data = request.json or {}
     mode = data.get("mode", "A")
     fmt = data.get("format", "json")
-    session_id = get_remote_address()
+    session_id = _session_id()
     history = get_history(session_id, mode, limit=500)
 
     if fmt == "pdf":
@@ -1130,7 +1168,7 @@ def export_chat():
 @limiter.limit("10 per minute")
 def export_flashcards():
     """Export flashcard deck as JSON."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     cards = get_all_flashcards(session_id)
     return jsonify({"cards": cards, "exported_at": datetime.now().isoformat()})
 
@@ -1139,7 +1177,7 @@ def export_flashcards():
 @limiter.limit("10 per minute")
 def export_progress():
     """Export progress summary as JSON."""
-    session_id = get_remote_address()
+    session_id = _session_id()
     summary = get_progress_summary(session_id)
     timeline = get_progress_timeline(session_id)
     events = get_recent_events(session_id, limit=100)
@@ -1192,5 +1230,5 @@ if __name__ == "__main__":
         tunnel_thread.start()
         app.run(host="0.0.0.0", port=port, debug=False)
     else:
-        debug = os.environ.get("FLASK_DEBUG", "1") == "1"
-        app.run(host="0.0.0.0", port=5000, debug=debug)
+        debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+        app.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "5000")), debug=debug)

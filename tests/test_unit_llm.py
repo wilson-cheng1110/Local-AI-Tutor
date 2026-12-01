@@ -65,7 +65,7 @@ class TestCheckModelExists:
         }
         with patch("services.llm_service.requests.get", return_value=resp):
             result = _check_model_exists("nonexistent-model")
-        assert result == "qwen3.5"
+        assert result == "qwen3.5:2b"
 
     def test_no_models_installed_falls_back(self):
         from services.llm_service import _check_model_exists

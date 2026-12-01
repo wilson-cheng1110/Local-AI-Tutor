@@ -7,6 +7,7 @@ let pendingImage = null; // {base64, mimeType, name} for Mode E
 let isListening = false; // STT active
 let ttsEnabled = false; // auto-read responses
 let recognition = null; // SpeechRecognition instance
+let isGenerating = false;
 
 const MODES = {
   A: { title: "A: Socratic Guide", subtitle: "Concept Scaffolding", welcome: "Ask me any AI concept and I'll guide you to the answer through questions — I won't give it away!" },
@@ -43,6 +44,8 @@ async function loadModels() {
     const res = await fetch("/api/models");
     const data = await res.json();
     const select = document.getElementById("model-selector");
+    const footer = document.getElementById("model-footer");
+    footer.textContent = data.models?.length ? "Ollama connected · local inference" : "Ollama unavailable · start Ollama and install a model";
     (data.models || []).forEach((name) => {
       const opt = document.createElement("option");
       opt.value = name;
@@ -274,6 +277,7 @@ function closeSidebar() {
 // ── Chat Submission ──────────────────────────────────────────────────────────
 function handleSubmit(e) {
   e.preventDefault();
+  if (isGenerating) return;
   const input = document.getElementById("message-input");
   const text = input.value.trim();
 
@@ -311,11 +315,23 @@ function autoResize(el) {
 function updateSendBtn() {
   const btn = document.getElementById("btn-send");
   const input = document.getElementById("message-input");
-  btn.disabled = !input.value.trim() && !pendingImage;
+  btn.disabled = isGenerating || (!input.value.trim() && !pendingImage);
 }
 
 // ── API Calls ────────────────────────────────────────────────────────────────
 async function sendChat(message) {
+  if (isGenerating) return;
+  isGenerating = true;
+  updateSendBtn();
+  try {
+    await performChat(message);
+  } finally {
+    isGenerating = false;
+    updateSendBtn();
+  }
+}
+
+async function performChat(message) {
   showLoading();
 
   // Mode D (Council) uses non-streaming parallel calls
@@ -369,13 +385,15 @@ async function sendChat(message) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let fullText = "";
+    let pending = "";
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
 
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split("\n");
+      pending += decoder.decode(value, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop(); // Network chunks can split an SSE record anywhere.
 
       for (const line of lines) {
         if (!line.startsWith("data: ")) continue;
@@ -408,7 +426,7 @@ async function sendChat(message) {
 
   } catch (err) {
     removeLoading();
-    addErrorMessage("Failed to connect. Check your server and API key.");
+    addErrorMessage("Could not connect. Check that the tutor server and Ollama are running.");
   }
 }
 
@@ -605,7 +623,7 @@ async function loadSlides() {
     const res = await fetch("/api/slides");
     const data = await res.json();
     const list = document.getElementById("slide-list");
-    list.innerHTML = "";
+    list.innerHTML = data.slides?.length ? "" : '<p class="text-xs text-gray-500 px-2">No documents yet. Upload your own PDF to ground answers in your notes.</p>';
 
     data.slides.forEach((name) => {
       const el = document.createElement("div");

@@ -1,6 +1,16 @@
 /* ─── Base ─────────────────────────────────────────────────────────────────── */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Readable controls and keyboard navigation across study tools. */
+:focus-visible { outline: 3px solid #15803d; outline-offset: 3px; }
+.text-gray-400 { color: #596575; }
+::placeholder { color: #596575 !important; opacity: 1; }
+button, select { min-height: 36px; }
+.msg-body { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
@@ -30,7 +40,7 @@
 }
 .mode-icon { font-size: 1.25rem; flex-shrink: 0; width: 2rem; text-align: center; }
 .mode-label { font-size: 0.8125rem; font-weight: 600; line-height: 1.2; }
-.mode-desc { font-size: 0.625rem; opacity: 0.7; margin-top: 1px; }
+.mode-desc { font-size: 0.75rem; opacity: 1; margin-top: 2px; }
 
 /* ─── Chat Messages ────────────────────────────────────────────────────────── */
 .msg { display: flex; gap: 0.75rem; animation: fadeIn 0.3s ease; }

@@ -3,27 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Tutor — COMP4431</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://skulpt.org/js/skulpt.min.js"></script>
-  <script src="https://skulpt.org/js/skulpt-stdlib.js"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-          colors: {
-            primary: {
-              50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',
-              400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',
-              800:'#166534',900:'#14532d'
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <title>Local AI Tutor · Learn with your own notes</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='utilities.css') }}">
+  <script src="{{ url_for('static', filename='vendor/skulpt.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/skulpt-stdlib.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans">
@@ -37,7 +20,7 @@
         <div class="w-10 h-10 bg-primary-700 rounded-xl flex items-center justify-center mr-3 shadow-md text-white font-bold text-lg">T</div>
         <div>
           <h1 class="font-bold text-gray-900 text-base leading-tight">AI Tutor</h1>
-          <p class="text-[10px] text-primary-600 font-bold tracking-widest uppercase">COMP4431</p>
+          <p class="text-xs text-primary-700">Your notes. Your local tutor.</p>
         </div>
       </div>
 
@@ -111,7 +94,7 @@
       <!-- Model Selector -->
       <div class="px-4 pb-3 border-t border-gray-100 pt-4">
         <h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 px-2">Model</h3>
-        <select id="model-selector" onchange="onModelChange(this.value)"
+        <select id="model-selector" aria-label="Ollama model" onchange="onModelChange(this.value)"
           class="w-full bg-gray-50 border border-gray-200 text-gray-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-primary-500 cursor-pointer">
           <option value="">Default (server)</option>
         </select>
@@ -132,7 +115,7 @@
       <!-- Top Bar (mobile) -->
       <div class="md:hidden h-14 border-b border-gray-200 flex items-center px-4 justify-between bg-white">
         <span class="font-bold text-sm text-gray-900">AI Tutor</span>
-        <button onclick="toggleSidebar()" class="p-2 text-gray-500 hover:text-gray-900">
+        <button onclick="toggleSidebar()" aria-label="Open study navigation" class="p-2 text-gray-500 hover:text-gray-900">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
       </div>
@@ -162,7 +145,7 @@
 
       <!-- Chat / Content Area -->
       <div id="chat-area" class="flex-1 overflow-y-auto px-4 py-6">
-        <div id="messages" class="max-w-3xl mx-auto space-y-4">
+        <div id="messages" role="log" aria-live="polite" aria-label="Tutor conversation" class="max-w-3xl mx-auto space-y-4">
           <!-- Welcome message injected by JS -->
         </div>
       </div>
@@ -384,7 +367,7 @@
 
             <!-- Text input (hidden in Mode B) -->
             <div id="text-input-wrapper" class="flex-1 flex items-end bg-gray-50 rounded-xl border border-gray-200 focus-within:border-primary-500 transition-colors">
-              <textarea id="message-input" rows="1" placeholder="Ask a question..." class="flex-1 bg-transparent text-gray-800 placeholder-gray-400 resize-none border-none px-4 py-3 text-sm focus:outline-none min-h-[44px] max-h-[150px]" onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+              <textarea id="message-input" aria-label="Your question or answer" rows="1" placeholder="Ask a question..." class="flex-1 bg-transparent text-gray-800 placeholder-gray-400 resize-none border-none px-4 py-3 text-sm focus:outline-none min-h-[44px] max-h-[150px]" onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
             </div>
             <!-- Mic button (STT) -->
             <button type="button" id="btn-mic" class="p-3 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-all" onclick="toggleMic()" title="Voice input">
@@ -394,7 +377,7 @@
             <button type="button" id="btn-tts" class="p-3 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-all" onclick="toggleTTS()" title="Auto-read responses">
               <svg id="tts-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
             </button>
-            <button type="submit" id="btn-send" class="p-3 rounded-xl bg-primary-600 text-white hover:bg-primary-700 transition-colors shadow-sm disabled:opacity-40" disabled>
+            <button type="submit" id="btn-send" aria-label="Send question" class="p-3 rounded-xl bg-primary-600 text-white hover:bg-primary-700 transition-colors shadow-sm disabled:opacity-40" disabled>
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
             </button>
           </form>

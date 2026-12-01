@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Tutor — COMP4431</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://skulpt.org/js/skulpt.min.js"></script>
+  <script src="https://skulpt.org/js/skulpt-stdlib.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            primary: {
+              50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',
+              400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',
+              800:'#166534',900:'#14532d'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- ─── Sidebar ─────────────────────────────────────────────────────── -->
+    <aside id="sidebar" class="w-72 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 transform -translate-x-full md:translate-x-0 fixed md:relative inset-y-0 left-0 z-40 transition-transform duration-300 shadow-sm">
+
+      <!-- Logo -->
+      <div class="h-20 flex items-center px-6 border-b border-gray-100">
+        <div class="w-10 h-10 bg-primary-700 rounded-xl flex items-center justify-center mr-3 shadow-md text-white font-bold text-lg">T</div>
+        <div>
+          <h1 class="font-bold text-gray-900 text-base leading-tight">AI Tutor</h1>
+          <p class="text-[10px] text-primary-600 font-bold tracking-widest uppercase">COMP4431</p>
+        </div>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="px-4 pt-4 flex-1 overflow-y-auto">
+        <h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 px-2">Interaction Mode</h3>
+        <div class="space-y-1" id="mode-selector">
+          <button onclick="setMode('A')" data-mode="A" class="mode-btn active">
+            <span class="mode-icon">&#x1F9ED;</span>
+            <div><div class="mode-label">A: Socratic Guide</div><div class="mode-desc">Concept scaffolding</div></div>
+          </button>
+          <button onclick="setMode('B')" data-mode="B" class="mode-btn">
+            <span class="mode-icon">&#x1F4DD;</span>
+            <div><div class="mode-label">B: Exam Simulator</div><div class="mode-desc">Active recall MCQ</div></div>
+          </button>
+          <button onclick="setMode('C')" data-mode="C" class="mode-btn">
+            <span class="mode-icon">&#x1F525;</span>
+            <div><div class="mode-label">C: Roast My Answer</div><div class="mode-desc">Precision grading</div></div>
+          </button>
+          <button onclick="setMode('D')" data-mode="D" class="mode-btn">
+            <span class="mode-icon">&#x1F465;</span>
+            <div><div class="mode-label">D: The Council</div><div class="mode-desc">Multi-perspective</div></div>
+          </button>
+          <button onclick="setMode('E')" data-mode="E" class="mode-btn">
+            <span class="mode-icon">&#x1F4F7;</span>
+            <div><div class="mode-label">E: Visual Solver</div><div class="mode-desc">Snap &amp; solve</div></div>
+          </button>
+        </div>
+
+        <!-- Study Tools -->
+        <div class="mt-4 border-t border-gray-100 pt-4">
+          <h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 px-2">Study Tools</h3>
+          <div class="space-y-1">
+            <button onclick="showFlashcards()" class="mode-btn" id="btn-flashcard-page">
+              <span class="mode-icon">&#x1F0CF;</span>
+              <div class="flex-1"><div class="mode-label">Flashcards</div><div class="mode-desc">SM-2 spaced review</div></div>
+              <span id="fc-due-badge" class="hidden bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center">0</span>
+            </button>
+            <button onclick="showVisualizer()" class="mode-btn" id="btn-visualizer-page">
+              <span class="mode-icon">&#x1F3AE;</span>
+              <div><div class="mode-label">Algorithm Viz</div><div class="mode-desc">22 algorithms animated</div></div>
+            </button>
+            <button onclick="showConceptMap()" class="mode-btn" id="btn-concept-map">
+              <span class="mode-icon">&#x1F578;&#xFE0F;</span>
+              <div><div class="mode-label">Concept Map</div><div class="mode-desc">Knowledge graph</div></div>
+            </button>
+            <button onclick="showCodePlayground()" class="mode-btn" id="btn-code-page">
+              <span class="mode-icon">&#x1F4BB;</span>
+              <div><div class="mode-label">Code Lab</div><div class="mode-desc">Python exercises</div></div>
+            </button>
+            <button onclick="showProgressDashboard()" class="mode-btn" id="btn-progress-page">
+              <span class="mode-icon">&#x1F4CA;</span>
+              <div><div class="mode-label">Progress</div><div class="mode-desc">Learning dashboard</div></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Slide Upload -->
+        <div class="mt-4 border-t border-gray-100 pt-4">
+          <h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 px-2">Lecture Slides</h3>
+          <label class="flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium px-4 py-2.5 rounded-lg cursor-pointer transition-colors shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Upload PDF / ZIP
+            <input type="file" accept=".pdf,.zip" class="hidden" onchange="uploadSlide(this)">
+          </label>
+          <div id="slide-list" class="mt-3 space-y-1 max-h-40 overflow-y-auto"></div>
+          <div id="chunk-count" class="text-[10px] text-gray-400 mt-2 px-2"></div>
+        </div>
+      </div>
+
+      <!-- Model Selector -->
+      <div class="px-4 pb-3 border-t border-gray-100 pt-4">
+        <h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 px-2">Model</h3>
+        <select id="model-selector" onchange="onModelChange(this.value)"
+          class="w-full bg-gray-50 border border-gray-200 text-gray-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-primary-500 cursor-pointer">
+          <option value="">Default (server)</option>
+        </select>
+      </div>
+
+      <!-- Footer -->
+      <div class="p-4 border-t border-gray-100 text-center">
+        <p class="text-[10px] text-gray-400" id="model-footer">Powered by Ollama</p>
+      </div>
+    </aside>
+
+    <!-- Mobile overlay -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/30 z-30 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+    <!-- ─── Main Content ─────────────────────────────────────────────── -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (mobile) -->
+      <div class="md:hidden h-14 border-b border-gray-200 flex items-center px-4 justify-between bg-white">
+        <span class="font-bold text-sm text-gray-900">AI Tutor</span>
+        <button onclick="toggleSidebar()" class="p-2 text-gray-500 hover:text-gray-900">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Mode Header -->
+      <div id="mode-header" class="h-14 flex items-center justify-between px-6 border-b border-gray-200 bg-white/80 backdrop-blur">
+        <div>
+          <h2 class="font-bold text-sm text-gray-900" id="mode-title">A: Socratic Guide</h2>
+          <p class="text-[10px] text-primary-600 font-bold tracking-widest uppercase" id="mode-subtitle">Concept Scaffolding</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="difficulty-badge" class="hidden text-[10px] font-bold px-2 py-1 rounded-full"></span>
+          <div class="relative">
+            <button onclick="toggleExportMenu()" id="btn-export" class="hidden text-gray-500 hover:text-gray-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
+              Export
+            </button>
+            <div id="export-menu" class="hidden absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl z-50 min-w-[120px]">
+              <button onclick="exportData('json')" class="block w-full text-left text-xs text-gray-700 hover:bg-gray-50 px-3 py-2 rounded-t-lg">JSON</button>
+              <button onclick="exportData('pdf')" class="block w-full text-left text-xs text-gray-700 hover:bg-gray-50 px-3 py-2 rounded-b-lg">PDF</button>
+            </div>
+          </div>
+          <button onclick="clearCurrentChat()" class="text-gray-500 hover:text-gray-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors" title="Clear chat history for this mode">
+            Clear Chat
+          </button>
+        </div>
+      </div>
+
+      <!-- Chat / Content Area -->
+      <div id="chat-area" class="flex-1 overflow-y-auto px-4 py-6">
+        <div id="messages" class="max-w-3xl mx-auto space-y-4">
+          <!-- Welcome message injected by JS -->
+        </div>
+      </div>
+
+      <!-- Flashcard Area (hidden by default) -->
+      <div id="flashcard-page" class="flex-1 overflow-y-auto px-4 py-6 hidden">
+        <div class="max-w-xl mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-bold text-lg text-gray-900">Flashcards</h2>
+            <div class="flex gap-2">
+              <button onclick="exportFlashcards()" class="text-gray-500 hover:text-gray-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200">Export</button>
+              <button id="btn-gen-flashcards" onclick="generateFlashcards()" class="bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors shadow-sm">
+                Generate New
+              </button>
+            </div>
+          </div>
+          <!-- SM-2 Tab Toggles -->
+          <div class="flex gap-1 mb-4" id="fc-tabs">
+            <button onclick="setFcTab('due')" class="fc-tab active text-xs font-semibold px-3 py-1.5 rounded-lg" data-tab="due">Due Cards <span id="fc-tab-due-count" class="text-primary-600"></span></button>
+            <button onclick="setFcTab('all')" class="fc-tab text-xs font-semibold px-3 py-1.5 rounded-lg" data-tab="all">All Cards</button>
+            <button onclick="setFcTab('new')" class="fc-tab text-xs font-semibold px-3 py-1.5 rounded-lg" data-tab="new">New</button>
+          </div>
+          <div id="flashcard-area">
+            <p class="text-sm text-gray-400 text-center py-8">Upload lecture slides, then click Generate to create study flashcards.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visualizer Area (hidden by default) -->
+      <div id="visualizer-page" class="flex-1 overflow-y-auto px-4 py-6 hidden">
+        <div class="max-w-4xl mx-auto">
+          <h2 class="font-bold text-lg text-gray-900 mb-1">Algorithm Visualizer</h2>
+          <p class="text-xs text-gray-500 mb-3">Watch COMP4431 algorithms in action — covering all 12 weeks of course content.</p>
+          <div class="viz-container">
+            <!-- Category tabs -->
+            <div class="viz-categories">
+              <button class="viz-cat active" onclick="setVizCategory('search')" data-cat="search">Search</button>
+              <button class="viz-cat" onclick="setVizCategory('game')" data-cat="game">Game Theory</button>
+              <button class="viz-cat" onclick="setVizCategory('csp')" data-cat="csp">CSP &amp; Trees</button>
+              <button class="viz-cat" onclick="setVizCategory('optim')" data-cat="optim">Optimization</button>
+              <button class="viz-cat" onclick="setVizCategory('ml')" data-cat="ml">ML Basics</button>
+              <button class="viz-cat" onclick="setVizCategory('nn')" data-cat="nn">Neural Nets</button>
+              <button class="viz-cat" onclick="setVizCategory('acnn')" data-cat="acnn">CNN</button>
+              <button class="viz-cat" onclick="setVizCategory('acseq')" data-cat="acseq">Sequence &amp; NLP</button>
+              <button class="viz-cat" onclick="setVizCategory('acrecsys')" data-cat="acrecsys">RecSys</button>
+            </div>
+            <!-- Algorithm buttons per category -->
+            <div class="viz-toolbar">
+              <div class="viz-algo-group" data-cat="search">
+                <button class="viz-btn" onclick="initVisualizer('bfs')">BFS</button>
+                <button class="viz-btn" onclick="initVisualizer('dfs')">DFS</button>
+                <button class="viz-btn" onclick="initVisualizer('astar')">A* Search</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="game">
+                <button class="viz-btn" onclick="initVisualizer('minimax')">Minimax</button>
+                <button class="viz-btn" onclick="initVisualizer('alphabeta')">Alpha-Beta</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="csp">
+                <button class="viz-btn" onclick="initVisualizer('csp')">Map Coloring</button>
+                <button class="viz-btn" onclick="initVisualizer('dtree')">Decision Tree</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="optim">
+                <button class="viz-btn" onclick="initVisualizer('hillclimb')">Hill Climbing</button>
+                <button class="viz-btn" onclick="initVisualizer('annealing')">Sim. Annealing</button>
+                <button class="viz-btn" onclick="initVisualizer('genetic')">Genetic Algo</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="ml">
+                <button class="viz-btn" onclick="initVisualizer('linreg')">Linear Reg.</button>
+                <button class="viz-btn" onclick="initVisualizer('kmeans')">K-Means</button>
+                <button class="viz-btn" onclick="initVisualizer('knn')">KNN</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="nn">
+                <button class="viz-btn" onclick="initVisualizer('perceptron')">Perceptron</button>
+                <button class="viz-btn" onclick="initVisualizer('neuralnet')">Neural Net</button>
+                <button class="viz-btn" onclick="initVisualizer('gradient')">Gradient Desc.</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="acnn">
+                <button class="viz-btn" onclick="initVisualizer('convolution')">Convolution</button>
+                <button class="viz-btn" onclick="initVisualizer('pooling')">Max Pooling</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="acseq">
+                <button class="viz-btn" onclick="initVisualizer('qlearn')">Q-Learning</button>
+                <button class="viz-btn" onclick="initVisualizer('bayesnet')">Bayes Net</button>
+                <button class="viz-btn" onclick="initVisualizer('attention')">Self-Attention</button>
+              </div>
+              <div class="viz-algo-group hidden" data-cat="acrecsys">
+                <button class="viz-btn" onclick="initVisualizer('collab')">Collab. Filter</button>
+              </div>
+              <button class="viz-btn viz-stop-btn" onclick="stopVisualization()">Stop</button>
+            </div>
+            <div id="viz-controls" class="viz-controls hidden"></div>
+            <canvas id="viz-canvas" class="w-full rounded-lg" style="height:400px; background:#0f172a;"></canvas>
+            <div id="viz-legend" class="viz-legend">
+              <div class="viz-legend-item"><div class="viz-legend-swatch" style="background:#16a34a"></div>Start</div>
+              <div class="viz-legend-item"><div class="viz-legend-swatch" style="background:#dc2626"></div>Goal</div>
+              <div class="viz-legend-item"><div class="viz-legend-swatch" style="background:#d1d5db"></div>Wall</div>
+              <div class="viz-legend-item"><div class="viz-legend-swatch" style="background:#dbeafe"></div>Visited</div>
+              <div class="viz-legend-item"><div class="viz-legend-swatch" style="background:#15803d"></div>Frontier</div>
+              <div class="viz-legend-item"><div class="viz-legend-swatch" style="background:#22c55e"></div>Path</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Concept Map Area (hidden by default) -->
+      <div id="concept-map-page" class="flex-1 overflow-y-auto px-4 py-6 hidden">
+        <div class="max-w-5xl mx-auto">
+          <h2 class="font-bold text-lg text-gray-900 mb-1">Concept Map</h2>
+          <p class="text-xs text-gray-500 mb-3">Knowledge graph of COMP4431 — click nodes to explore. Color = week number.</p>
+          <div class="relative">
+            <canvas id="concept-canvas" class="w-full rounded-lg border border-gray-200 shadow-sm" style="height:500px; background:#0f172a;"></canvas>
+            <div id="concept-tooltip" class="hidden absolute bg-white border border-gray-200 rounded-lg p-3 shadow-xl z-10 max-w-xs">
+              <div class="font-bold text-sm text-gray-900 mb-1" id="ct-title"></div>
+              <div class="text-[10px] text-primary-600 font-bold mb-2" id="ct-week"></div>
+              <ul class="text-xs text-gray-600 space-y-0.5" id="ct-points"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Code Playground Area (hidden by default) -->
+      <div id="code-page" class="flex-1 overflow-y-auto px-4 py-6 hidden">
+        <div class="max-w-4xl mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="font-bold text-lg text-gray-900">Code Lab</h2>
+              <p class="text-xs text-gray-500">Practice COMP4431 algorithms in Python (runs in browser)</p>
+            </div>
+            <select id="exercise-selector" onchange="loadExercise(this.value)" class="bg-gray-50 border border-gray-200 text-gray-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-primary-500 cursor-pointer">
+              <option value="">Select exercise...</option>
+            </select>
+          </div>
+          <div id="exercise-desc" class="text-xs text-gray-500 mb-3 hidden"></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Code Editor -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Code</span>
+                <div class="flex gap-2">
+                  <button onclick="getCodeHint()" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-2 py-1 rounded border border-gray-200">Get Hint</button>
+                  <button onclick="runCode()" class="text-xs bg-primary-600 hover:bg-primary-700 text-white font-bold px-4 py-1.5 rounded-lg shadow-sm">Run</button>
+                </div>
+              </div>
+              <div class="relative">
+                <textarea id="code-editor" class="w-full h-80 bg-gray-900 border border-gray-300 rounded-lg p-4 font-mono text-sm text-green-300 resize-none focus:outline-none focus:border-primary-500 shadow-sm" spellcheck="false" placeholder="# Select an exercise or write Python code..."></textarea>
+              </div>
+            </div>
+            <!-- Output -->
+            <div>
+              <span class="text-xs font-bold text-gray-400 uppercase tracking-widest block mb-2">Output</span>
+              <div id="code-output" class="h-80 bg-gray-900 border border-gray-300 rounded-lg p-4 font-mono text-sm text-gray-300 overflow-y-auto whitespace-pre-wrap shadow-sm">
+                <span class="text-gray-500">Output will appear here...</span>
+              </div>
+              <div id="code-hint-area" class="hidden mt-3 bg-primary-50 border border-primary-200 rounded-lg p-3">
+                <div class="text-[10px] font-bold text-primary-700 uppercase tracking-widest mb-1">AI Hint</div>
+                <div id="code-hint-text" class="text-xs text-gray-700"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Dashboard Area (hidden by default) -->
+      <div id="progress-page" class="flex-1 overflow-y-auto px-4 py-6 hidden">
+        <div class="max-w-4xl mx-auto">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h2 class="font-bold text-lg text-gray-900">Progress Dashboard</h2>
+              <p class="text-xs text-gray-500">Track your learning journey</p>
+            </div>
+            <button onclick="exportProgress()" class="text-gray-500 hover:text-gray-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200">Export</button>
+          </div>
+          <!-- Stat Cards -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6" id="progress-stats">
+            <div class="progress-stat-card"><div class="progress-stat-value" id="ps-questions">0</div><div class="progress-stat-label">Quiz Questions</div></div>
+            <div class="progress-stat-card"><div class="progress-stat-value" id="ps-accuracy">0%</div><div class="progress-stat-label">Quiz Accuracy</div></div>
+            <div class="progress-stat-card"><div class="progress-stat-value" id="ps-mastery">0%</div><div class="progress-stat-label">Flashcard Mastery</div></div>
+            <div class="progress-stat-card"><div class="progress-stat-value" id="ps-streak">0</div><div class="progress-stat-label">Day Streak</div></div>
+          </div>
+          <!-- Topic Heatmap -->
+          <div class="mb-6">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">12-Week Topic Coverage</h3>
+            <div id="topic-heatmap" class="grid grid-cols-4 md:grid-cols-6 gap-2"></div>
+          </div>
+          <!-- Mode Usage -->
+          <div class="mb-6">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Mode Usage</h3>
+            <div id="mode-usage-bars"></div>
+          </div>
+          <!-- Recent Activity -->
+          <div>
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Recent Activity</h3>
+            <div id="recent-activity" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input Area -->
+      <div id="input-area" class="border-t border-gray-200 bg-white px-4 py-3">
+        <div class="max-w-3xl mx-auto">
+          <!-- Mode E: image upload preview -->
+          <div id="image-preview-bar" class="hidden mb-2 flex items-center gap-2">
+            <div id="image-thumb" class="w-12 h-12 rounded-lg bg-gray-100 bg-cover bg-center border border-gray-200"></div>
+            <span id="image-name" class="text-xs text-gray-500 flex-1 truncate"></span>
+            <button onclick="clearImage()" class="text-xs text-red-500 hover:text-red-600">Remove</button>
+          </div>
+
+          <form id="chat-form" class="flex items-end gap-2" onsubmit="handleSubmit(event)">
+            <!-- Mode E: image upload button -->
+            <button type="button" id="btn-upload-image" class="hidden p-2.5 rounded-lg text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors" onclick="document.getElementById('image-input').click()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </button>
+            <input type="file" id="image-input" class="hidden" accept="image/*" onchange="handleImageSelect(this)">
+
+            <!-- Mode B: generate button -->
+            <button type="button" id="btn-generate-quiz" class="hidden bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium px-6 py-3 rounded-xl transition-colors shadow-sm w-full" onclick="generateQuiz()">
+              Generate Question
+            </button>
+
+            <!-- Text input (hidden in Mode B) -->
+            <div id="text-input-wrapper" class="flex-1 flex items-end bg-gray-50 rounded-xl border border-gray-200 focus-within:border-primary-500 transition-colors">
+              <textarea id="message-input" rows="1" placeholder="Ask a question..." class="flex-1 bg-transparent text-gray-800 placeholder-gray-400 resize-none border-none px-4 py-3 text-sm focus:outline-none min-h-[44px] max-h-[150px]" onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+            </div>
+            <!-- Mic button (STT) -->
+            <button type="button" id="btn-mic" class="p-3 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-all" onclick="toggleMic()" title="Voice input">
+              <svg id="mic-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button>
+            <!-- TTS toggle -->
+            <button type="button" id="btn-tts" class="p-3 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-all" onclick="toggleTTS()" title="Auto-read responses">
+              <svg id="tts-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            </button>
+            <button type="submit" id="btn-send" class="p-3 rounded-xl bg-primary-600 text-white hover:bg-primary-700 transition-colors shadow-sm disabled:opacity-40" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tunnel Popup Modal -->
+  <div id="tunnel-popup" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-lg p-6 max-w-md mx-4 shadow-xl">
+      <h3 class="text-lg font-bold text-gray-900 mb-4">Welcome to AI Tutor</h3>
+      <p class="text-sm text-gray-700 mb-6">
+        Note that our Smart Tutor is running on a laptop with fairly adequate computational power, the loading time might take 10-30 seconds which may fluctuate.
+        For better performance, please host the AI application on a device with higher capability with the repository link: https://github.com/wilson-cheng1110/Local-AI-Tutor
+      </p>
+      <div class="flex gap-3">
+        <button onclick="closeTunnelPopup()" class="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+          Understood
+        </button>
+        <a href="https://github.com/wilson-cheng1110/Local-AI-Tutor" target="_blank" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition-colors text-center">
+          Go to Repo
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

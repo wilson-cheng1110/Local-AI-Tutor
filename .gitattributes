@@ -1,0 +1,6 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Force LF line endings for shell scripts (critical for Docker on Windows)
+*.sh text eol=lf
+docker-entrypoint.sh text eol=lf

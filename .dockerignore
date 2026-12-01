@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.env
+.claude/
+tutor.db
+comp4431 data/
+uploads/
+COMP4431_AI_Tutor_Presentation.pptx
+~$COMP4431_AI_Tutor_Presentation.pptx
+build_ppt.py
+WALKTHROUGH.md
+README.md
+tests/
+pytest.ini

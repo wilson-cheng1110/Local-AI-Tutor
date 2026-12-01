@@ -118,3 +118,24 @@ def test_document_delete_rejects_paths(rag_reset, tmp_path, filename):
     with patch.object(rag_reset, "UPLOAD_DIR", str(tmp_path)):
         with pytest.raises(ValueError):
             rag_reset.remove_document(filename)
+
+
+def test_locked_pdf_publish_restores_index_and_original(client, rag_reset, tmp_path):
+    import os
+    original = {"text": "original notes", "metadata": {"filename": "sample.pdf"}, "embedding": [1.0]}
+    rag_reset._documents = [original]
+    original_file = tmp_path / "sample.pdf"
+    original_file.write_bytes(b"original document")
+    index = tmp_path / "index.json"
+    replace = os.replace
+    def locked_target(source, destination):
+        if os.path.normcase(str(destination)) == os.path.normcase(str(original_file)):
+            raise PermissionError("PDF locked by another application")
+        return replace(source, destination)
+    with patch("app.UPLOAD_DIR", str(tmp_path)), patch.object(rag_reset, "DATA_FILE", str(index)), patch.object(rag_reset, "extract_text_from_pdf", return_value=[{"text": "replacement notes", "page": 1}]), patch.object(rag_reset, "_get_embeddings_batch", return_value=[[1.0]]), patch("app.os.replace", side_effect=locked_target):
+        response = client.post("/api/upload", data={"file": (io.BytesIO(b"%PDF-1.4 replacement"), "sample.pdf")})
+    assert response.status_code == 503
+    assert original_file.read_bytes() == b"original document"
+    assert rag_reset._documents == [original]
+    assert "replacement notes" not in index.read_text()
+    assert "original notes" in index.read_text()

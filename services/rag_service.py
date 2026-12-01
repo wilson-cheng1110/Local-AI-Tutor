@@ -8,6 +8,8 @@ import json
 import os
 import random
 import requests
+import threading
+from contextlib import contextmanager
 
 import numpy as np
 from pypdf import PdfReader
@@ -34,6 +36,21 @@ def _embedding_model():
 _documents: list[dict] = []
 _loaded = False
 _auto_ingested = False
+_write_lock = threading.RLock()
+
+
+@contextmanager
+def document_transaction():
+    """Roll back indexed notes if publishing the staged PDF fails."""
+    with _write_lock:
+        _load()
+        original = list(_documents)
+        try:
+            yield
+        except Exception:
+            _documents[:] = original
+            _save()
+            raise
 
 
 def _load():

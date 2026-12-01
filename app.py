@@ -25,6 +25,7 @@ from services.rag_service import (
     list_uploaded_files,
     remove_document,
     auto_ingest_course_data,
+    document_transaction,
 )
 from services.db_service import (
     init_db, add_message, get_history, clear_history,
@@ -391,9 +392,10 @@ def _store_pdf(stream, filename):
         staged = os.path.join(staging, "document.pdf")
         with open(staged, "wb") as output:
             shutil.copyfileobj(stream, output)
-        if add_document(staged, filename) == 0:
-            raise ValueError("No readable PDF text")
-        os.replace(staged, os.path.join(UPLOAD_DIR, filename))
+        with document_transaction():
+            if add_document(staged, filename) == 0:
+                raise ValueError("No readable PDF text")
+            os.replace(staged, os.path.join(UPLOAD_DIR, filename))
 
 @app.route("/api/upload", methods=["POST"])
 @limiter.limit("10 per minute")

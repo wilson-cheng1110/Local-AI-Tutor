@@ -38,8 +38,6 @@ services:
       - COURSE_DATA_DIR=/app/course_data
       - FLASK_DEBUG=0
       - FLASK_HOST=0.0.0.0
-      # Uncomment to enable public Cloudflare tunnel:
-      # - PUBLIC_MODE=1
     volumes:
       - "./course_data:/app/course_data:ro"
       - tutor_uploads:/app/uploads

@@ -82,3 +82,39 @@ def test_browsers_do_not_share_chat_history(client, temp_db):
     assert len(client.get("/api/history").get_json()["history"]) == 2
     with client.application.test_client() as other_browser:
         assert other_browser.get("/api/history").get_json()["history"] == []
+
+
+@pytest.mark.parametrize("archive", [False, True])
+@pytest.mark.parametrize("failure", [ValueError("invalid PDF"), RuntimeError("embedding unavailable")])
+def test_failed_replacement_preserves_existing_file(client, tmp_path, archive, failure):
+    original = tmp_path / "sample.pdf"
+    original.write_bytes(b"previous valid original document")
+    content = io.BytesIO(b"%PDF-1.4 broken replacement")
+    filename = "sample.pdf"
+    if archive:
+        zipped = io.BytesIO()
+        with zipfile.ZipFile(zipped, "w") as output:
+            output.writestr(filename, content.getvalue())
+        zipped.seek(0)
+        content, filename = zipped, "replacement.zip"
+    with patch("app.UPLOAD_DIR", str(tmp_path)), patch("app.add_document", side_effect=failure):
+        response = client.post("/api/upload", data={"file": (content, filename)})
+    assert response.status_code in (400, 503)
+    assert original.read_bytes() == b"previous valid original document"
+    assert list(tmp_path.iterdir()) == [original]
+
+
+def test_failed_index_save_restores_previous_chunks(rag_reset):
+    original = {"text": "original notes", "metadata": {"filename": "sample.pdf"}, "embedding": [1.0]}
+    rag_reset._documents = [original]
+    with patch.object(rag_reset, "extract_text_from_pdf", return_value=[{"text": "new text", "page": 1}]), patch.object(rag_reset, "_get_embeddings_batch", return_value=[[1.0]]), patch.object(rag_reset, "_save", side_effect=OSError("storage unavailable")):
+        with pytest.raises(OSError):
+            rag_reset.add_document("staged.pdf", "sample.pdf")
+    assert rag_reset._documents == [original]
+
+
+@pytest.mark.parametrize("filename", ["../outside.pdf", "..\\outside.pdf", "C:\\outside.pdf"])
+def test_document_delete_rejects_paths(rag_reset, tmp_path, filename):
+    with patch.object(rag_reset, "UPLOAD_DIR", str(tmp_path)):
+        with pytest.raises(ValueError):
+            rag_reset.remove_document(filename)

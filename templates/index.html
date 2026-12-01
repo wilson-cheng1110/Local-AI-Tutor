@@ -38,7 +38,7 @@
           </button>
           <button onclick="setMode('C')" data-mode="C" class="mode-btn">
             <span class="mode-icon">&#x1F525;</span>
-            <div><div class="mode-label">C: Roast My Answer</div><div class="mode-desc">Precision grading</div></div>
+            <div><div class="mode-label">C: Answer Feedback</div><div class="mode-desc">Constructive feedback</div></div>
           </button>
           <button onclick="setMode('D')" data-mode="D" class="mode-btn">
             <span class="mode-icon">&#x1F465;</span>
@@ -178,7 +178,7 @@
       <div id="visualizer-page" class="flex-1 overflow-y-auto px-4 py-6 hidden">
         <div class="max-w-4xl mx-auto">
           <h2 class="font-bold text-lg text-gray-900 mb-1">Algorithm Visualizer</h2>
-          <p class="text-xs text-gray-500 mb-3">Watch COMP4431 algorithms in action — covering all 12 weeks of course content.</p>
+          <p class="text-xs text-gray-500 mb-3">Explore search, optimization and machine learning algorithms step by step.</p>
           <div class="viz-container">
             <!-- Category tabs -->
             <div class="viz-categories">
@@ -274,7 +274,7 @@
               <h2 class="font-bold text-lg text-gray-900">Code Lab</h2>
               <p class="text-xs text-gray-500">Practice COMP4431 algorithms in Python (runs in browser)</p>
             </div>
-            <select id="exercise-selector" onchange="loadExercise(this.value)" class="bg-gray-50 border border-gray-200 text-gray-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-primary-500 cursor-pointer">
+            <select id="exercise-selector" aria-label="Python exercise" onchange="loadExercise(this.value)" class="bg-gray-50 border border-gray-200 text-gray-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-primary-500 cursor-pointer">
               <option value="">Select exercise...</option>
             </select>
           </div>

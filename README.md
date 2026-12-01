@@ -30,7 +30,7 @@ python app.py
 
 Open [the tutor](http://127.0.0.1:5000). On Windows, use `.venv\Scripts\Activate.ps1` and `Copy-Item .env.example .env`. Select an installed Ollama model in the sidebar; explicit tags such as `gemma2:2b` are preserved. The optional `Modelfile` contains an original generic tutor prompt; no custom model is required.
 
-The server binds to loopback with debugging disabled. `PORT` and `FLASK_HOST` can be configured explicitly. Conversations are separated by browser session; a server restart creates a new session key. Documents are shared within this single-user local installation. This application has no multi-user authentication and should be used locally.
+The server binds to loopback with debugging disabled. `PORT` and `FLASK_HOST` can be configured explicitly. Conversations are separated by browser session; a server restart creates a new session key. Documents are shared within this single-user local installation. This application has no multi-user authentication and should be used locally. The former `--public` tunnel option is disabled to prevent accidental exposure of this shared document workspace.
 
 ## Document retrieval
 
@@ -58,9 +58,9 @@ Browser CSS and the Skulpt Python runtime are served locally; upstream licenses 
 
 ## Validation
 
-Run `python -m pytest`. The full suite passes **222 tests** in a fresh Python 3.12 environment. Automated tests mock model inference and embedding dependencies; these counts alone do not establish model quality.
+Run `python -m pytest`. The full suite passes **230 tests** in a fresh Python 3.12 environment. Automated tests mock model inference and embedding dependencies; these counts alone do not establish model quality.
 
-A separate live HTTP check exercised an actual installed `gemma2:2b` model, original synthetic PDF extraction, `nomic-embed-text` ingestion through Ollama, retrieval-backed streaming, browser-session separation, document/index deletion and history clearing. The default sentence-transformers backend could not run on that Windows machine because its application-control policy blocked a SciPy DLL; the explicitly configured Ollama backend was used for the live RAG check. Learning quality, vision, and long-running concurrent usage have not been benchmarked. This remains a local project portfolio rather than a hosted production service.
+A separate live HTTP check exercised an actual installed `gemma2:2b` model, original synthetic PDF extraction, `nomic-embed-text` ingestion through Ollama, retrieval-backed streaming, browser-session separation, document/index deletion and history clearing. Real model-backed MCQ generation/answering, answer feedback, three-perspective responses, flashcard generation and spaced review also passed. Missing-model errors returned an honest failure. Browser checks exercised streaming chat, Python execution and algorithm controls. The default sentence-transformers backend could not run on that Windows machine because its application-control policy blocked a SciPy DLL; the explicitly configured Ollama backend was used for the live RAG check. Learning quality, vision inference, and long-running concurrent usage have not been benchmarked. This remains a local project portfolio rather than a hosted production service.
 
 ## Author
 

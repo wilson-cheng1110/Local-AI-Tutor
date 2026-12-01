@@ -12,7 +12,7 @@ let isGenerating = false;
 const MODES = {
   A: { title: "A: Socratic Guide", subtitle: "Concept Scaffolding", welcome: "Ask me any AI concept and I'll guide you to the answer through questions — I won't give it away!" },
   B: { title: "B: Exam Simulator", subtitle: "Active Recall MCQ", welcome: "Click **Generate Question** to get a multiple-choice question from your uploaded lecture slides." },
-  C: { title: "C: Roast My Answer", subtitle: "Precision Grading", welcome: "Type a definition or answer, and I'll compare it strictly against the official lecture slides." },
+  C: { title: "C: Answer Feedback", subtitle: "Constructive Feedback", welcome: "Type a definition or answer, and I'll compare it strictly against the official lecture slides." },
   D: { title: "D: The Council", subtitle: "Multi-Perspective", welcome: "Ask a question and three personas — **The Theorist**, **The Engineer**, and **The Simplifier** — will each give their take." },
   E: { title: "E: Visual Solver", subtitle: "Snap & Solve", welcome: "Upload a photo of a worksheet or problem, and I'll transcribe it, find relevant slides, and solve it step-by-step." },
 };
@@ -24,6 +24,13 @@ document.addEventListener("DOMContentLoaded", () => {
   setMode("A");
   document.getElementById("message-input").addEventListener("input", updateSendBtn);
   updateDueBadge();
+  window.matchMedia("(min-width: 768px)").addEventListener("change", () => {
+    document.getElementById("sidebar").classList.add("-translate-x-full");
+    document.getElementById("sidebar-overlay").classList.add("hidden");
+  });
+  document.getElementById("sidebar").addEventListener("click", event => {
+    if (event.target.closest("button")) closeSidebar();
+  });
   // Show tunnel popup if accessed via Cloudflare tunnel
   if (window.location.hostname.includes('trycloudflare.com')) {
     document.getElementById('tunnel-popup').classList.remove('hidden');
@@ -46,7 +53,7 @@ async function loadModels() {
     const select = document.getElementById("model-selector");
     const footer = document.getElementById("model-footer");
     footer.textContent = data.models?.length ? "Ollama connected · local inference" : "Ollama unavailable · start Ollama and install a model";
-    (data.models || []).forEach((name) => {
+    (data.models || []).filter(name => !/embed|embedding|bge-|e5-/i.test(name)).forEach((name) => {
       const opt = document.createElement("option");
       opt.value = name;
       // Show friendly short name (strip :latest tag)

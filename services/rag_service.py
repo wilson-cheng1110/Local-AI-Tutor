@@ -47,8 +47,10 @@ def _load():
 
 
 def _save():
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
+    temporary = DATA_FILE + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as f:
         json.dump(_documents, f, ensure_ascii=False)
+    os.replace(temporary, DATA_FILE)
 
 
 def _get_embedding(text):
@@ -128,12 +130,13 @@ def add_document(filepath, filename):
             })
 
     if not all_chunks:
-        return
+        return 0
 
     # Batch encode all chunks at once (much faster)
     embeddings = _get_embeddings_batch(all_chunks)
 
     # Re-uploading a filename replaces its old text instead of retaining stale notes.
+    original_documents = list(_documents)
     _documents[:] = [d for d in _documents if d.get("metadata", {}).get("filename") != filename]
     for chunk, meta, emb in zip(all_chunks, all_meta, embeddings):
         _documents.append({
@@ -142,7 +145,11 @@ def add_document(filepath, filename):
             "embedding": emb,
         })
 
-    _save()
+    try:
+        _save()
+    except Exception:
+        _documents[:] = original_documents
+        raise
 
 
 def _ingest_quiz_pdf(filepath, filename):
@@ -303,6 +310,10 @@ def list_uploaded_files():
 
 def remove_document(filename):
     """Remove a document's file and all its chunks from the index."""
+    root = os.path.realpath(UPLOAD_DIR)
+    filepath = os.path.realpath(os.path.join(root, filename))
+    if not filename or filename != os.path.basename(filename) or os.path.commonpath([root, filepath]) != root:
+        raise ValueError("Invalid document filename")
     _load()
     global _documents
     # Remove chunks matching this filename

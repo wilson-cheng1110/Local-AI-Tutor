@@ -4,6 +4,8 @@ import re
 import zipfile
 import tempfile
 import uuid
+import io
+import shutil
 from datetime import datetime, timedelta
 
 from flask import Flask, render_template, request, jsonify, Response, stream_with_context, session
@@ -383,6 +385,16 @@ def index():
 
 # ── Slide Management ─────────────────────────────────────────────────────────
 
+def _store_pdf(stream, filename):
+    """Preserve an existing document until the replacement has indexed."""
+    with tempfile.TemporaryDirectory(dir=UPLOAD_DIR) as staging:
+        staged = os.path.join(staging, "document.pdf")
+        with open(staged, "wb") as output:
+            shutil.copyfileobj(stream, output)
+        if add_document(staged, filename) == 0:
+            raise ValueError("No readable PDF text")
+        os.replace(staged, os.path.join(UPLOAD_DIR, filename))
+
 @app.route("/api/upload", methods=["POST"])
 @limiter.limit("10 per minute")
 def upload_slides():
@@ -398,15 +410,11 @@ def upload_slides():
         safe_name = secure_filename(file.filename)
         if not safe_name:
             return jsonify({"error": "Invalid filename."}), 400
-        filepath = os.path.join(UPLOAD_DIR, safe_name)
-        file.save(filepath)
         try:
-            add_document(filepath, safe_name)
+            _store_pdf(file.stream, safe_name)
         except (PdfReadError, ValueError):
-            os.remove(filepath)
             return jsonify({"error": "This PDF could not be read. Export it again and retry."}), 400
         except Exception:
-            os.remove(filepath)
             return jsonify({"error": "Document indexing is unavailable. Check your embedding model configuration."}), 503
         return jsonify({
             "success": True,
@@ -432,20 +440,15 @@ def upload_slides():
                         basename = secure_filename(os.path.basename(name))
                         if not basename:
                             continue
-                        dest = os.path.join(UPLOAD_DIR, basename)
                         with zf.open(name) as src_file:
                             content = src_file.read()
                             if not content[:4] == PDF_MAGIC:
                                 continue
-                            with open(dest, "wb") as dst:
-                                dst.write(content)
                         try:
-                            add_document(dest, basename)
+                            _store_pdf(io.BytesIO(content), basename)
                         except (PdfReadError, ValueError):
-                            os.remove(dest)
                             continue
                         except Exception:
-                            os.remove(dest)
                             return jsonify({"error": "Document indexing is unavailable. Check your embedding model configuration."}), 503
                         extracted.append(basename)
         if not extracted:
@@ -1191,44 +1194,7 @@ def export_progress():
 
 if __name__ == "__main__":
     import sys
-
-    use_public = "--public" in sys.argv
-
-    if use_public:
-        import subprocess
-        import threading
-        port = 5000
-
-        def run_cloudflared():
-            """Launch cloudflared tunnel and print the public URL."""
-            try:
-                proc = subprocess.Popen(
-                    ["cloudflared", "tunnel", "--url", f"http://localhost:{port}"],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                )
-            except FileNotFoundError:
-                print("\n[ERROR] cloudflared not found. Install it from:")
-                print("  https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/")
-                print("  Then re-run with: python app.py --public\n")
-                return
-
-            for line in proc.stdout:
-                line = line.strip()
-                if ".trycloudflare.com" in line:
-                    import re as _re
-                    match = _re.search(r"https?://[^\s]+\.trycloudflare\.com", line)
-                    if match:
-                        url = match.group(0)
-                        print(f"\n{'='*50}")
-                        print(f"  PUBLIC URL: {url}")
-                        print(f"  Share this link with anyone!")
-                        print(f"{'='*50}\n")
-
-        tunnel_thread = threading.Thread(target=run_cloudflared, daemon=True)
-        tunnel_thread.start()
-        app.run(host="0.0.0.0", port=port, debug=False)
-    else:
-        debug = os.environ.get("FLASK_DEBUG", "0") == "1"
-        app.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "5000")), debug=debug)
+    if "--public" in sys.argv:
+        raise SystemExit("Public tunnels are disabled: this is a single-user local workspace.")
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host=os.environ.get("FLASK_HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "5000")), debug=debug)

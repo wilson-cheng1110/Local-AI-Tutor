@@ -25,6 +25,7 @@ python -m venv .venv
 pip install -r requirements.txt
 cp .env.example .env
 ollama pull llama3
+ollama pull nomic-embed-text
 python app.py
 ```
 
@@ -36,13 +37,9 @@ The server binds to loopback with debugging disabled. `PORT` and `FLASK_HOST` ca
 
 Upload a PDF, or a ZIP containing PDFs, then ask about its contents. Files stay in the ignored `uploads/` directory; SQLite history stays in the ignored `tutor.db`. Delete a document in the sidebar to remove both its file and indexed text. Archives are limited to 100 entries and 10 MB expanded size. Use original material or documents you have permission to process.
 
-The default embedding backend loads `all-MiniLM-L6-v2` on first document use. It requires an initial model download and a working PyTorch/SciPy installation; chat and built-in study tools do not load that model. Alternatively, use an installed Ollama embedding model:
+The copied `.env.example` selects the recommended, runtime-tested Ollama backend with `EMBEDDING_BACKEND=ollama` and `EMBEDDING_MODEL=nomic-embed-text`. The setup commands explicitly install this embedding model; startup does not download it automatically. Chat model inference was tested with `gemma2:2b`; other installed chat models can be selected in the sidebar.
 
-```bash
-ollama pull nomic-embed-text
-```
-
-Set `EMBEDDING_BACKEND=ollama` and `EMBEDDING_MODEL=nomic-embed-text` in `.env`. Delete and re-upload documents when changing embedding models. An unavailable model produces an error rather than a fabricated answer.
+As an alternative, set `EMBEDDING_BACKEND=sentence-transformers` to load `all-MiniLM-L6-v2` on first document use. This code-level fallback also applies when no backend is configured. It requires an initial model download and a working PyTorch/SciPy installation, and was not runtime-verified on the validation machine because application-control policy blocked a SciPy DLL. Chat and built-in study tools do not load that model. Delete and re-upload documents when changing embedding models. An unavailable model produces an error rather than a fabricated answer.
 
 ## Study tools
 
@@ -60,7 +57,7 @@ Browser CSS and the Skulpt Python runtime are served locally; upstream licenses 
 
 Run `python -m pytest`. The full suite passes **231 tests** in a fresh Python 3.12 environment. Automated tests mock model inference and embedding dependencies; these counts alone do not establish model quality.
 
-A separate live HTTP check exercised an actual installed `gemma2:2b` model, original synthetic PDF extraction, `nomic-embed-text` ingestion through Ollama, retrieval-backed streaming, browser-session separation, document/index deletion and history clearing. Real model-backed MCQ generation/answering, answer feedback, three-perspective responses, flashcard generation and spaced review also passed. Missing-model errors returned an honest failure. Browser checks exercised streaming chat, Python execution and algorithm controls. The default sentence-transformers backend could not run on that Windows machine because its application-control policy blocked a SciPy DLL; the explicitly configured Ollama backend was used for the live RAG check. Learning quality, vision inference, and long-running concurrent usage have not been benchmarked. This remains a local project portfolio rather than a hosted production service.
+A separate live HTTP check exercised an actual installed `gemma2:2b` model, original synthetic PDF extraction, `nomic-embed-text` ingestion through Ollama, retrieval-backed streaming, browser-session separation, document/index deletion and history clearing. Real model-backed MCQ generation/answering, answer feedback, three-perspective responses, flashcard generation and spaced review also passed. Missing-model errors returned an honest failure. Browser checks exercised streaming chat, Python execution and algorithm controls. The alternative sentence-transformers backend could not run on that Windows machine because its application-control policy blocked a SciPy DLL; the explicitly configured Ollama backend was used for the live RAG check. Learning quality, vision inference, and long-running concurrent usage have not been benchmarked. This remains a local project portfolio rather than a hosted production service.
 
 ## Author
 
